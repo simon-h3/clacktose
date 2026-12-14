@@ -1,5 +1,5 @@
 [package]
-name = "clack"
+name = "clacktose"
 version = "0.1.0"
 edition = "2021"
 description = "A 60 second typing test for the terminal"
@@ -7,3 +7,6 @@ description = "A 60 second typing test for the terminal"
 [dependencies]
 crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "bracketed-paste"] }
 rand = "0.8"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+dirs = "6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

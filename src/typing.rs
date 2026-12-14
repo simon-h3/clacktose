@@ -3,12 +3,19 @@ use std::time::{Duration, Instant};
 
 pub const LIMIT: Duration = Duration::from_secs(60);
 
+#[derive(Clone, Copy, Default)]
+pub struct KeyStats {
+    pub attempts: usize,
+    pub misses: usize,
+}
+
 #[derive(Default)]
 pub struct Test {
     pub text: String,
     pub marks: Vec<bool>,
     pub mistakes: usize,
     attempts: usize,
+    letters: [KeyStats; 26],
     started: Option<Instant>,
 }
 
@@ -37,12 +44,22 @@ impl Test {
         self.started.is_some() && self.elapsed(now) < LIMIT
     }
 
+    pub fn letter(&self, letter: u8) -> KeyStats {
+        self.letters[(letter - b'a') as usize]
+    }
+
     pub fn type_char(&mut self, ch: char, now: Instant) {
         if self.elapsed(now) == LIMIT {
             return;
         }
         self.started.get_or_insert(now);
-        let correct = ch == self.text.as_bytes()[self.marks.len()] as char;
+        let expected = self.text.as_bytes()[self.marks.len()];
+        let correct = ch == expected as char;
+        if expected.is_ascii_lowercase() {
+            let key = &mut self.letters[(expected - b'a') as usize];
+            key.attempts += 1;
+            key.misses += usize::from(!correct);
+        }
         self.marks.push(correct);
         self.attempts += 1;
         if !correct {
@@ -64,7 +81,8 @@ impl Test {
     }
 
     pub fn wpm(&self, elapsed: Duration) -> f64 {
-        self.correct() as f64 / 5.0 * 60.0 / elapsed.as_secs_f64().max(1.0)
+        let minutes = elapsed.as_secs_f64().max(1.0) / 60.0;
+        self.correct() as f64 / 5.0 / minutes
     }
 
     pub fn accuracy(&self) -> f64 {
@@ -104,6 +122,8 @@ mod tests {
         test.type_char(test.text.as_bytes()[0] as char, now);
         assert_eq!(test.correct(), 1);
         assert_eq!(test.accuracy(), 50.0);
+        let key = test.letter(test.text.as_bytes()[0]);
+        assert_eq!((key.attempts, key.misses), (2, 1));
         test.backspace(now);
         assert_eq!(test.correct(), 0);
     }
