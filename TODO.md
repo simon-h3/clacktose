@@ -33,6 +33,14 @@ cargo deb --locked --maintainer "${DEBFULLNAME:?} <${DEBEMAIL:?}>"
 
 Find the package in `target/debian/`. See the [cargo-deb guide](https://github.com/kornelski/cargo-deb#readme).
 
+### Arch Linux
+
+- [ ] Write a `PKGBUILD` for the first tagged release and verify its checksum.
+- [ ] Test the local package on Arch with `yay -Bi .` from the package directory.
+- [ ] Generate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO`.
+- [ ] Submit both files to the [AUR](https://wiki.archlinux.org/title/AUR_submission_guidelines).
+- [ ] Check that `yay -S clacktose` installs the expected version.
+
 ### Later
 
 - [ ] Test a [signed APT repository](https://wiki.debian.org/DebianRepository/UseThirdParty)
