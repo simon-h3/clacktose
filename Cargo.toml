@@ -2,7 +2,20 @@
 name = "clacktose"
 version = "0.1.0"
 edition = "2021"
-description = "A single page typing test for the terminal"
+license = "0BSD"
+description = "An offline typing test for the terminal"
+repository = "https://github.com/simon-h3/clacktose"
+include = ["/src/**", "/README.md", "/LICENSE"]
+
+[package.metadata.deb]
+section = "utils"
+license-file = ["LICENSE", "2"]
+copyright = "2026 simon-h3"
+extended-description = """
+Type three lines of random English words at your own pace. Clacktose
+measures speed and accuracy, highlights letters you missed and keeps
+a local history of your scores.
+"""
 
 [dependencies]
 crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "bracketed-paste"] }

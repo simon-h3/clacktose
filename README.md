@@ -13,6 +13,7 @@ You'll need at least 42 columns and 13 rows.
 
 To install it, run `cargo install --path . --locked`. Then run `clacktose`
 from anywhere. The word list lives inside the executable.
+Run `clacktose --version` to check which version you have.
 
 If the spinning Brie makes you dizzy, try `clacktose --lactose-free`.
 
@@ -71,3 +72,8 @@ Your typing and the keyboard heatmap stay out of the history file.
 | Linux | `$XDG_DATA_HOME/clacktose/history.tsv`, usually `~/.local/share/clacktose/history.tsv` |
 | macOS | `~/Library/Application Support/clacktose/history.tsv` |
 | Windows | `%LOCALAPPDATA%\clacktose\history.tsv` |
+
+## Licence
+
+Clacktose uses the [Zero-Clause BSD licence](LICENSE). Its dependencies
+keep their own licences.

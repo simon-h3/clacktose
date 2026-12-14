@@ -156,8 +156,20 @@ fn main() -> io::Result<()> {
     for arg in env::args().skip(1) {
         match arg.as_str() {
             "--lactose-free" => animate = false,
+            "-V" | "--version" => {
+                println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+                return Ok(());
+            }
             "-h" | "--help" => {
-                println!("clacktose [--lactose-free]\n\nType three lines at your own pace.\n\n  --lactose-free    Stop the Brie from spinning.");
+                println!(
+                    "clacktose [OPTIONS]
+
+Type three lines at your own pace.
+
+  --lactose-free    Stop the Brie from spinning.
+  -V, --version     Show the installed version.
+  -h, --help        Show this help."
+                );
                 return Ok(());
             }
             _ => {
