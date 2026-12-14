@@ -1,0 +1,9 @@
+[package]
+name = "clack"
+version = "0.1.0"
+edition = "2021"
+description = "A 60 second typing test for the terminal"
+
+[dependencies]
+crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "bracketed-paste"] }
+rand = "0.8"
