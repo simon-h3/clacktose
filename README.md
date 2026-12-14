@@ -1,44 +1,44 @@
 # Clacktose
 
-A 60 second typing test for the terminal, built in Rust with Ratatui.
-A spinning wedge of ASCII Brie greets you. Each test shuffles a built-in
-list of common English words. Clacktose works offline.
+Type three lines of random English words and see how fast you are.
+Take as long as you like. The clock starts with your first keystroke and
+stops on the last letter.
 
-## Install
+Clacktose runs offline in your terminal. It's written in Rust with Ratatui.
 
-1. From the repository root, run `cargo install --path . --locked`.
-2. Run `clacktose` in a terminal with at least 42 columns and 13 rows.
+## Run it
 
-Run `clacktose --lactose-free` to keep the Brie still.
+From the repository root, run `cargo run --release --locked`.
+You'll need at least 42 columns and 13 rows.
 
-To try it without installing, run `cargo run --release --locked`.
-You can also copy the executable from `target/release` to a directory on
-your `PATH` after a release build. Use `clacktose.exe` on Windows.
-The executable includes the word list.
+To install it, run `cargo install --path . --locked`. Then run `clacktose`
+from anywhere. The word list lives inside the executable.
+
+If the spinning Brie makes you dizzy, try `clacktose --lactose-free`.
 
 ## Take a test
 
-1. Press Enter to show the words.
-2. Type the highlighted character to start the clock.
-3. Follow the cursor through the words. Include the space after each word,
-   even at a line break.
-4. Use Backspace to correct underlined mistakes.
-5. Check your results after 60 seconds. Press Enter to try again.
+1. Press Enter to see your page.
+2. Follow the underline. A line under a blank means it's time to press Space.
+3. Use Backspace to fix highlighted mistakes.
+4. Type the last letter to see your results.
+5. Press Enter for another go.
 
-Press Tab during a test to start over with fresh text.
-Press Esc to quit or leave the history screen. Ctrl+C quits from any screen.
+The bar tracks how much you've typed. If you resize the terminal,
+the words stay the same. Press Tab for a fresh page.
+
+Esc closes history or quits the app. Ctrl+C quits from any screen.
 
 ## Scoring
 
-Five correct characters count as one word, including spaces.
-For example, 250 correct characters in one minute gives you 50 WPM.
+Every five correct characters count as one word. Spaces count too.
+If you type 150 correct characters in 30 seconds, that's 60 WPM.
 
-Accuracy measures the percentage of printable keystrokes that matched the
-prompt. Backspace removes a character from your score. It leaves the
-keystroke in your accuracy calculation.
+Fixing a typo restores your speed score. The original mistake still
+counts towards your accuracy.
 
-The Swiss cheese keyboard shows the error rate for each expected letter.
-A larger hole means more misses. Corrections still count.
+The Swiss cheese keyboard shows which letters gave you trouble.
+If you hit T when the page said R, the hole goes on R.
 
 | Mark | Result |
 | --- | --- |
@@ -47,7 +47,7 @@ A larger hole means more misses. Corrections still count.
 | `◦` | Fewer than 10% missed |
 | `○` | At least 10% missed |
 
-Each completed test earns a cheese rank.
+You start at Babybel. Hit 100 WPM to earn Mature Cheddar.
 
 | Minimum WPM | Rank |
 | ---: | --- |
@@ -60,11 +60,11 @@ Each completed test earns a cheese rank.
 
 ## History
 
-Press H on the welcome or results screen. Use the arrow keys to scroll.
-An asterisk marks each new personal best by WPM.
+Press H on the welcome or results screen to see past scores.
+Use the arrow keys to scroll. A star marks each time you beat your best WPM.
 
-Clacktose saves the local time, WPM and accuracy for each completed test.
-It keeps the text and individual key statistics in memory only.
+Clacktose saves the date, time, WPM and accuracy on your machine.
+Your typing and the keyboard heatmap stay out of the history file.
 
 | Platform | History file |
 | --- | --- |

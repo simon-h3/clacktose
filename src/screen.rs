@@ -1,12 +1,12 @@
 use crate::{
     brie,
     history::History,
-    typing::{Test, LIMIT},
+    typing::{lines, Test, PAGE_ROWS},
     App, Page,
 };
 use ratatui::{
     layout::Rect,
-    style::{Color, Stylize},
+    style::{Color, Style, Stylize},
     text::{Line, Span},
     widgets::Block,
     Frame,
@@ -51,7 +51,7 @@ fn home(f: &mut Frame, app: &App, now: Instant) {
     let label = match (app.history.warning, app.history.best) {
         (Some(warning), _) => warning.to_owned(),
         (_, Some(wpm)) => format!("Personal best   {wpm:.1} wpm"),
-        _ => "60 second typing test".to_owned(),
+        _ => "Three lines. Take your time.".to_owned(),
     };
     centre(f, y + height - 3, label.fg(MUTED));
     centre(
@@ -68,35 +68,25 @@ fn home(f: &mut Frame, app: &App, now: Instant) {
     );
 }
 
-fn lines(text: &str, width: usize) -> impl Iterator<Item = &str> {
-    let mut remaining = text;
-    std::iter::from_fn(move || {
-        if remaining.is_empty() {
-            return None;
-        }
-        let limit = width.min(remaining.len());
-        let end = remaining[..limit].rfind(' ').map_or(limit, |i| i + 1);
-        let (line, rest) = remaining.split_at(end);
-        remaining = rest;
-        Some(line)
-    })
+pub fn page_width(area: Rect) -> u16 {
+    area.width.saturating_sub(2).min(72)
 }
 
 fn typing(f: &mut Frame, test: &Test, now: Instant) {
-    let width = (f.area().width - 2).min(72);
+    let width = page_width(f.area());
     let x = (f.area().width - width) / 2;
     let y = (f.area().height - 13) / 2;
     let elapsed = test.elapsed(now);
-    let seconds = LIMIT.as_secs() - elapsed.as_secs();
+    let seconds = elapsed.as_secs();
     let stats = format!(
         "{seconds}s   {:.0} wpm   {:.1}% acc",
-        test.wpm(elapsed),
+        test.wpm(elapsed.max(std::time::Duration::from_secs(1))),
         test.accuracy()
     );
     let header = Rect::new(x, y, width, 1);
     f.render_widget("Clacktose".fg(GOLD).bold(), header);
     f.render_widget(Line::from(stats).right_aligned().bold(), header);
-    let filled = (u64::from(width) * seconds / LIMIT.as_secs()) as usize;
+    let filled = width as usize * test.marks.len() / test.text.len();
     centre(
         f,
         y + 1,
@@ -107,39 +97,37 @@ fn typing(f: &mut Frame, test: &Test, now: Instant) {
     );
 
     let cursor = test.marks.len();
-    let mut offset = 0;
-    let mut previous = 0;
-    for line in lines(&test.text, width as usize) {
-        if offset + line.len() > cursor {
-            break;
-        }
-        previous = offset;
-        offset += line.len();
-    }
-
-    let mut index = previous;
-    for (row, line) in lines(&test.text[previous..], width as usize)
-        .take(3)
-        .enumerate()
+    let rows: Vec<_> = lines(&test.text, width as usize).collect();
+    let mut visible = rows.as_slice();
+    let mut index = 0;
+    while visible.len() > PAGE_ROWS
+        && cursor
+            >= index
+                + visible[..PAGE_ROWS]
+                    .iter()
+                    .map(|row| row.len())
+                    .sum::<usize>()
     {
+        index += visible[0].len();
+        visible = &visible[1..];
+    }
+    for (row, line) in visible.iter().take(PAGE_ROWS).enumerate() {
         for (col, ch) in line.chars().enumerate() {
             let cell = &mut f.buffer_mut()[(x + col as u16, y + 4 + row as u16 * 2)];
             cell.set_char(ch);
             match test.marks.get(index) {
                 Some(true) => cell.set_fg(MINT),
-                Some(false) => cell
-                    .set_fg(CORAL)
-                    .set_style(ratatui::style::Style::new().underlined()),
-                None if index == cursor => cell
-                    .set_fg(GOLD)
-                    .set_style(ratatui::style::Style::new().reversed().bold()),
+                Some(false) => cell.set_style(Style::new().fg(CORAL).reversed()),
+                None if index == cursor => {
+                    cell.set_style(Style::new().fg(GOLD).underlined().bold())
+                }
                 None => cell,
             };
             index += 1;
         }
     }
 
-    let help = if test.running(now) {
+    let help = if test.running() {
         "Backspace undo   Tab restart   Esc quit"
     } else {
         "Type to start   Tab new text   Esc quit"
@@ -187,7 +175,7 @@ fn results(f: &mut Frame, app: &App) {
     let status = if score.record {
         "New personal best"
     } else {
-        "Time's up"
+        "Page complete"
     };
     centre(
         f,
@@ -222,7 +210,7 @@ fn results(f: &mut Frame, app: &App) {
     centre(
         f,
         y + height - 1,
-        "Enter retry    H history    Esc quit".fg(GOLD),
+        "Enter try again   H history   Esc quit".fg(GOLD),
     );
 }
 
@@ -267,7 +255,7 @@ fn history(f: &mut Frame, history: &History, offset: usize) {
             );
         }
     } else {
-        centre(f, y + height / 2, "Complete a test to set your first best.");
+        centre(f, y + height / 2, "Finish a page to see your first score.");
     }
     if let Some(warning) = history.warning {
         centre(f, y + height - 3, warning.fg(CORAL));
@@ -302,18 +290,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn underline_follows_the_cursor_across_spaces_without_colour() {
+        use ratatui::style::Modifier;
+
+        let mut app = App::new(History::default(), false);
+        app.page = Page::Typing;
+        app.test.text = "a b".into();
+        let now = Instant::now();
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(42, 13)).unwrap();
+        for (x, ch) in [(1, 'x'), (2, ' '), (3, 'b')] {
+            let frame = terminal.draw(|f| draw(f, &app, now, false)).unwrap();
+            let cursor = &frame.buffer[(x, 4)];
+            assert!(cursor.modifier.contains(Modifier::UNDERLINED));
+            assert!(!cursor.modifier.contains(Modifier::REVERSED));
+            app.test.type_char(ch, now);
+        }
+    }
+
+    #[test]
     fn compact_results_show_expected_letter_and_rank_without_colour() {
         let mut app = App::new(History::default(), false);
         let now = Instant::now();
         app.page = Page::Typing;
-        app.test.text.replace_range(..1, "f");
+        app.test.text = "f".into();
         app.test.type_char('x', now);
-        app.tick(now + LIMIT);
+        app.history.finish(&app.test, now);
+        app.page = Page::Results;
         let backend = ratatui::backend::TestBackend::new(42, 13);
         let mut terminal = ratatui::Terminal::new(backend).unwrap();
-        let frame = terminal
-            .draw(|f| draw(f, &app, now + LIMIT, false))
-            .unwrap();
+        let frame = terminal.draw(|f| draw(f, &app, now, false)).unwrap();
         let text: String = frame.buffer.content.iter().map(|c| c.symbol()).collect();
         assert!(text.contains("F○") && text.contains("Babybel"));
         assert!(text.contains("Esc quit"));

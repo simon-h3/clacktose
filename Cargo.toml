@@ -2,7 +2,7 @@
 name = "clacktose"
 version = "0.1.0"
 edition = "2021"
-description = "A 60 second typing test for the terminal"
+description = "A single page typing test for the terminal"
 
 [dependencies]
 crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "bracketed-paste"] }

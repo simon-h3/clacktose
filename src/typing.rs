@@ -1,7 +1,23 @@
 use rand::seq::SliceRandom;
 use std::time::{Duration, Instant};
 
-pub const LIMIT: Duration = Duration::from_secs(60);
+pub const PAGE_ROWS: usize = 3;
+
+pub fn lines(text: &str, width: usize) -> impl Iterator<Item = &str> {
+    let mut remaining = text;
+    std::iter::from_fn(move || {
+        if remaining.is_empty() {
+            return None;
+        }
+        if remaining.len() <= width {
+            return Some(std::mem::take(&mut remaining));
+        }
+        let end = remaining[..width].rfind(' ').map_or(width, |i| i + 1);
+        let (line, rest) = remaining.split_at(end);
+        remaining = rest;
+        Some(line)
+    })
+}
 
 #[derive(Clone, Copy, Default)]
 pub struct KeyStats {
@@ -20,28 +36,27 @@ pub struct Test {
 }
 
 impl Test {
-    pub fn new() -> Self {
-        let mut test = Self::default();
-        test.add_words();
-        test
-    }
-
-    fn add_words(&mut self) {
+    pub fn new(width: usize) -> Self {
         let mut words: Vec<_> = include_str!("words.txt").split_whitespace().collect();
         words.shuffle(&mut rand::thread_rng());
-        for word in words {
-            self.text.push_str(word);
-            self.text.push(' ');
+        let sample = words.join(" ");
+        let length: usize = lines(&sample, width).take(PAGE_ROWS).map(str::len).sum();
+        Self {
+            text: sample[..length].trim_end().to_owned(),
+            ..Self::default()
         }
     }
 
     pub fn elapsed(&self, now: Instant) -> Duration {
-        self.started
-            .map_or(Duration::ZERO, |start| (now - start).min(LIMIT))
+        self.started.map_or(Duration::ZERO, |start| now - start)
     }
 
-    pub fn running(&self, now: Instant) -> bool {
-        self.started.is_some() && self.elapsed(now) < LIMIT
+    pub fn running(&self) -> bool {
+        self.started.is_some() && !self.complete()
+    }
+
+    pub fn complete(&self) -> bool {
+        self.marks.len() == self.text.len()
     }
 
     pub fn letter(&self, letter: u8) -> KeyStats {
@@ -49,7 +64,7 @@ impl Test {
     }
 
     pub fn type_char(&mut self, ch: char, now: Instant) {
-        if self.elapsed(now) == LIMIT {
+        if self.complete() {
             return;
         }
         self.started.get_or_insert(now);
@@ -65,13 +80,10 @@ impl Test {
         if !correct {
             self.mistakes += 1;
         }
-        if self.text.len() - self.marks.len() < 512 {
-            self.add_words();
-        }
     }
 
-    pub fn backspace(&mut self, now: Instant) {
-        if self.running(now) {
+    pub fn backspace(&mut self) {
+        if self.running() {
             self.marks.pop();
         }
     }
@@ -81,7 +93,10 @@ impl Test {
     }
 
     pub fn wpm(&self, elapsed: Duration) -> f64 {
-        let minutes = elapsed.as_secs_f64().max(1.0) / 60.0;
+        if elapsed.is_zero() {
+            return 0.0;
+        }
+        let minutes = elapsed.as_secs_f64() / 60.0;
         self.correct() as f64 / 5.0 / minutes
     }
 
@@ -95,49 +110,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn starts_on_first_character_and_stops_at_deadline() {
-        let mut test = Test::new();
+    fn page_ends_on_the_last_letter_even_after_a_minute() {
+        let mut test = Test::new(72);
         let start = Instant::now();
-        test.backspace(start);
-        assert!(!test.running(start));
-        let sample = test.text[..250].to_owned();
-        for ch in sample.chars() {
+        let later = start + Duration::from_secs(90);
+        let sample = test.text.clone();
+        for ch in sample[..sample.len() - 1].chars() {
             test.type_char(ch, start);
         }
-        let end = start + LIMIT;
-        test.type_char('!', end);
-        test.backspace(end);
-        assert_eq!(test.elapsed(end + LIMIT), LIMIT);
-        assert_eq!(test.wpm(LIMIT), 50.0);
+        assert!(test.running());
+        test.type_char(sample.chars().last().unwrap(), later);
+        test.type_char('!', later);
+        test.backspace();
+        assert!(test.complete());
+        assert_eq!(test.elapsed(later), Duration::from_secs(90));
         assert_eq!(test.accuracy(), 100.0);
     }
 
     #[test]
     fn corrections_restore_speed_but_keep_mistakes() {
-        let mut test = Test::new();
+        let mut test = Test::new(72);
         let now = Instant::now();
         test.type_char('!', now);
         assert_eq!(test.correct(), 0);
-        test.backspace(now);
+        test.backspace();
         test.type_char(test.text.as_bytes()[0] as char, now);
         assert_eq!(test.correct(), 1);
         assert_eq!(test.accuracy(), 50.0);
         let key = test.letter(test.text.as_bytes()[0]);
         assert_eq!((key.attempts, key.misses), (2, 1));
-        test.backspace(now);
+        test.backspace();
         assert_eq!(test.correct(), 0);
     }
 
     #[test]
-    fn prompt_extends_without_changing_existing_text() {
-        let mut test = Test::new();
-        let now = Instant::now();
-        let initial = test.text.clone();
-        assert!(initial.bytes().all(|b| b == b' ' || b.is_ascii_lowercase()));
-        for ch in initial.chars() {
-            test.type_char(ch, now);
+    fn page_fills_three_rows_without_a_trailing_space() {
+        for width in 40..=72 {
+            let test = Test::new(width);
+            assert_eq!(lines(&test.text, width).count(), PAGE_ROWS);
+            assert!(!test.text.ends_with(' '));
         }
-        assert!(test.text.starts_with(&initial));
-        assert!(test.text.len() > initial.len());
     }
 }

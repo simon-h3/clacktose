@@ -1,5 +1,6 @@
-use crate::typing::{Test, LIMIT};
+use crate::typing::Test;
 use chrono::{Local, NaiveDateTime};
+use std::time::Instant;
 use std::{
     fs::{self, OpenOptions},
     io::{self, Write},
@@ -89,15 +90,15 @@ impl History {
         self.scores.push(score);
     }
 
-    pub fn finish(&mut self, test: &Test) {
+    pub fn finish(&mut self, test: &Test, now: Instant) {
         let score = Score {
             date: Local::now().naive_local(),
-            wpm: test.wpm(LIMIT),
+            wpm: (test.wpm(test.elapsed(now)) * 10.0).round() / 10.0,
             accuracy: test.accuracy(),
             record: false,
         };
         if self.append(&score).is_err() {
-            self.warning = Some("Score saved for this session only");
+            self.warning = Some("This score will disappear when you quit");
         }
         self.push(score);
     }
@@ -136,14 +137,15 @@ mod tests {
             rand::random::<u64>()
         ));
         let mut history = History::load(Some(path.clone()));
-        let mut test = Test::new();
-        history.finish(&test);
-        history.finish(&test);
-        let now = std::time::Instant::now();
-        for ch in test.text[..500].to_owned().chars() {
+        let mut test = Test::new(72);
+        let now = Instant::now();
+        for ch in test.text.clone().chars() {
             test.type_char(ch, now);
         }
-        history.finish(&test);
+        let elapsed = std::time::Duration::from_millis(test.text.len() as u64 * 120);
+        history.finish(&test, now + elapsed * 2);
+        history.finish(&test, now + elapsed * 2);
+        history.finish(&test, now + elapsed);
         let saved = History::load(Some(path.clone()));
         fs::remove_file(path).unwrap();
         assert_eq!(saved.best, Some(100.0));
